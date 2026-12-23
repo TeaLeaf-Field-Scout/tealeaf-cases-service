@@ -1,0 +1,69 @@
+import { plainToInstance, Type } from 'class-transformer';
+import {
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsString,
+  IsUrl,
+  Max,
+  Min,
+  validateSync,
+} from 'class-validator';
+
+const MIN_PORT = 1;
+const MAX_PORT = 65535;
+const DEFAULT_PORT = 3004;
+
+export enum AuthMode {
+  DEV_HEADERS = 'dev_headers',
+  JWT = 'jwt',
+}
+
+class EnvironmentVariables {
+  @Type(() => Number)
+  @IsInt()
+  @Min(MIN_PORT)
+  @Max(MAX_PORT)
+  PORT = DEFAULT_PORT;
+
+  @IsString()
+  @IsNotEmpty()
+  DATABASE_URL!: string;
+
+  @IsUrl({ require_tld: false })
+  WEB_ORIGIN!: string;
+
+  @IsEnum(AuthMode)
+  AUTH_MODE = AuthMode.DEV_HEADERS;
+
+  @IsString()
+  @IsNotEmpty()
+  JWT_ISSUER!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  JWT_AUDIENCE!: string;
+
+  @IsUrl({ require_tld: false })
+  IDENTITY_JWKS_URL!: string;
+}
+
+/**
+ * Validates required runtime environment variables at startup so the service
+ * fails fast on missing or malformed configuration.
+ */
+export function validateEnvironment(
+  config: Record<string, unknown>,
+): EnvironmentVariables {
+  const validated = plainToInstance(EnvironmentVariables, config);
+  const errors = validateSync(validated, { skipMissingProperties: false });
+
+  if (errors.length > 0) {
+    const messages = errors
+      .map((error) => Object.values(error.constraints ?? {}).join(', '))
+      .join('; ');
+    throw new Error(`Environment validation failed: ${messages}`);
+  }
+
+  return validated;
+}

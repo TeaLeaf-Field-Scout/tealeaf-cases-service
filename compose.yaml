@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: tealeaf-cases-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cases_db}
+      POSTGRES_USER: ${POSTGRES_USER:-cases_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+
+    ports:
+      - '127.0.0.1:${DB_PORT:-15435}:5432'
+
+    volumes:
+      - cases_postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${POSTGRES_USER:-cases_admin} -d ${POSTGRES_DB:-cases_db}',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  cases_postgres_data:
