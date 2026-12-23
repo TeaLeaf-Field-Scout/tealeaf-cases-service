@@ -11,7 +11,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "format": "prettier --write src/**/*.ts test/**/*.ts"
+    "format": "prettier --write src/**/*.ts test/**/*.ts",
+    "db:seed": "node --loader ts-node/esm scripts/seed.ts"
   },
   "keywords": [],
   "author": "",
