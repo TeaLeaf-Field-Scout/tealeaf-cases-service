@@ -9,6 +9,7 @@ import { validateEnvironment } from './config/env.validation.js';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware.js';
 import { DatabaseModule } from './infrastructure/database/database.module.js';
 import { HealthModule } from './infrastructure/health/health.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
 
 /** Root composition module wiring configuration, persistence, and HTTP feature modules. */
 @Module({
@@ -20,6 +21,7 @@ import { HealthModule } from './infrastructure/health/health.module.js';
     }),
     DatabaseModule,
     HealthModule,
+    CatalogModule,
   ],
 })
 export class AppModule implements NestModule {
