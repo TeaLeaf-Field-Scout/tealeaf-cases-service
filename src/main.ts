@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 
 const API_GLOBAL_PREFIX = 'api/v1';
 const SWAGGER_PATH = 'docs';
@@ -19,6 +20,8 @@ async function bootstrap() {
     origin: configService.getOrThrow<string>('webOrigin'),
     credentials: true,
   });
+
+  app.useGlobalFilters(new HttpExceptionFilter());
 
   app.useGlobalPipes(
     new ValidationPipe({

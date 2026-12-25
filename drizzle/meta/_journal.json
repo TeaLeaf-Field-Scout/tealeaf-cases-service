@@ -8,6 +8,13 @@
       "when": 1798028648669,
       "tag": "0000_nostalgic_terrax",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798089093293,
+      "tag": "0001_fine_zarda",
+      "breakpoints": true
     }
   ]
 }

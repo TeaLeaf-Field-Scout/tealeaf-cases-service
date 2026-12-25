@@ -1,6 +1,7 @@
 import { plainToInstance, Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsString,
@@ -46,6 +47,9 @@ class EnvironmentVariables {
 
   @IsUrl({ require_tld: false })
   IDENTITY_JWKS_URL!: string;
+
+  @IsIn(['development', 'test', 'production'])
+  NODE_ENV = 'development';
 }
 
 /**

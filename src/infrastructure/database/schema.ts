@@ -537,6 +537,14 @@ export const idempotencyKeys = pgTable(
       length: 128,
     }).primaryKey(),
 
+    operation: varchar('operation', {
+      length: 128,
+    }).notNull(),
+
+    actorId: varchar('actor_id', {
+      length: 32,
+    }).notNull(),
+
     requestHash: varchar('request_hash', {
       length: 64,
     }).notNull(),
