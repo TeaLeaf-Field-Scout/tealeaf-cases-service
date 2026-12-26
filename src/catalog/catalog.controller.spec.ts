@@ -1,5 +1,6 @@
 
 import { jest } from '@jest/globals';
+import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import { CatalogController } from './catalog.controller.js';
@@ -15,7 +16,19 @@ describe('CatalogController', () => {
     listDiseases: jest.fn<(query: unknown) => Promise<unknown>>(),
     getDiseaseById: jest.fn<(diseaseId: string) => Promise<unknown>>(),
     listVersions: jest.fn<() => Promise<unknown>>(),
+
+    saveDraft: jest.fn<(...args: unknown[]) => Promise<any>>(),
+    publishVersion: jest.fn<(...args: unknown[]) => Promise<any>>(),
+    deactivateDisease: jest.fn<(...args: unknown[]) => Promise<any>>(),
   };
+
+  const user = {
+    userId: 'expert-001',
+    role: 'DISEASE_EXPERT' as const,
+    estateIds: [],
+  };
+
+  const idempotencyKey = 'test-idempotency-key';
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -41,6 +54,8 @@ describe('CatalogController', () => {
   it('should be defined', () => {
     expect(controller).toBeDefined();
   });
+
+  // READ ENDPOINT TESTS
 
   it('should delegate active catalogue requests to the service', async () => {
     const expected = { activeVersion: {}, diseases: [] };
@@ -75,9 +90,7 @@ describe('CatalogController', () => {
       expected,
     );
 
-    expect(mockCatalogService.getDiseaseById).toHaveBeenCalledWith(
-      'DIS-001',
-    );
+    expect(mockCatalogService.getDiseaseById).toHaveBeenCalledWith('DIS-001');
   });
 
   it('should delegate catalogue version requests to the service', async () => {
@@ -88,5 +101,135 @@ describe('CatalogController', () => {
     await expect(controller.listVersions()).resolves.toBe(expected);
 
     expect(mockCatalogService.listVersions).toHaveBeenCalledTimes(1);
+  });
+
+  // WRITE ENDPOINT TESTS
+
+  it('should save a catalogue draft', async () => {
+    const dto = {
+      name: 'Grey blight',
+      pathogen: 'Pestalotiopsis',
+      category: 'fungal',
+      summary: 'Grey blight summary.',
+      clinicalFindings: 'Leaf symptoms.',
+      treatmentGuidance: 'Approved guidance.',
+      symptomIds: ['SYM-001'],
+    };
+
+    const responseBody = {
+      diseaseId: 'DIS-005',
+      targetVersion: 3,
+      status: 'Draft',
+    };
+
+    mockCatalogService.saveDraft.mockResolvedValue({
+      statusCode: 201,
+      responseBody,
+    });
+
+    await expect(
+      controller.saveDraft(dto, user, idempotencyKey),
+    ).resolves.toEqual(responseBody);
+
+    expect(mockCatalogService.saveDraft).toHaveBeenCalledWith(
+      dto,
+      user,
+      idempotencyKey,
+    );
+  });
+
+  it('should publish a catalogue version', async () => {
+    const dto = {
+      releaseNotes: 'Updated disease catalogue.',
+      confirmPinnedUnchanged: true,
+      expectedVersion: 2,
+    };
+
+    const responseBody = {
+      versionNumber: 3,
+      status: 'Active',
+    };
+
+    mockCatalogService.publishVersion.mockResolvedValue({
+      statusCode: 200,
+      responseBody,
+    });
+
+    await expect(
+      controller.publishVersion(dto, user, idempotencyKey),
+    ).resolves.toEqual(responseBody);
+
+    expect(mockCatalogService.publishVersion).toHaveBeenCalledWith(
+      dto,
+      user,
+      idempotencyKey,
+    );
+  });
+
+  it('should deactivate a disease', async () => {
+    const dto = {
+      reason: 'Disease information is outdated.',
+      expectedVersion: 2,
+    };
+
+    const responseBody = {
+      diseaseId: 'DIS-001',
+      status: 'inactive',
+      reason: dto.reason,
+    };
+
+    mockCatalogService.deactivateDisease.mockResolvedValue({
+      statusCode: 200,
+      responseBody,
+    });
+
+    await expect(
+      controller.deactivateDisease(
+        'DIS-001',
+        dto,
+        user,
+        idempotencyKey,
+      ),
+    ).resolves.toEqual(responseBody);
+
+    expect(mockCatalogService.deactivateDisease).toHaveBeenCalledWith(
+      'DIS-001',
+      dto,
+      user,
+      idempotencyKey,
+    );
+  });
+
+  // IDEMPOTENCY HEADER VALIDATION
+
+  it('should reject a missing idempotency key when saving a draft', () => {
+    expect(() =>
+      controller.saveDraft(
+        {} as never,
+        user,
+        undefined,
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('should reject an empty idempotency key when publishing', () => {
+    expect(() =>
+      controller.publishVersion(
+        {} as never,
+        user,
+        '   ',
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('should reject an excessively long idempotency key when deactivating', () => {
+    expect(() =>
+      controller.deactivateDisease(
+        'DIS-001',
+        {} as never,
+        user,
+        'a'.repeat(129),
+      ),
+    ).toThrow(BadRequestException);
   });
 });
