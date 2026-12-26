@@ -5,6 +5,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsString,
+  IsOptional,
   IsUrl,
   Max,
   Min,
@@ -48,8 +49,23 @@ class EnvironmentVariables {
   @IsUrl({ require_tld: false })
   IDENTITY_JWKS_URL!: string;
 
+  @IsOptional()
+  @IsUrl({ require_tld: false })
+  CAPTURE_API_URL?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(60000)
+  CAPTURE_TIMEOUT_MS = 5000;
+
   @IsIn(['development', 'test', 'production'])
   NODE_ENV = 'development';
+
+  @IsOptional()
+  @IsString()
+  INTERNAL_SERVICE_TOKEN?: string;
 }
 
 /**

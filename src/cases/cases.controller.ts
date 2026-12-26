@@ -88,6 +88,18 @@ export class CasesController {
     );
   }
 
+  // GET 5: Case evidence from Capture service
+  @Get(':caseId/evidence')
+  getCaseEvidence(
+    @Param('caseId') caseId: string,
+    @Req() request: RequestWithUser,
+  ) {
+    return this.casesService.getCaseEvidence(
+      caseId,
+      request.user as AuthenticatedUser,
+    );
+  }
+
   // POST 1: Link pending referral
   @Post('referrals/:referralId/link')
   @Roles('DISEASE_EXPERT')

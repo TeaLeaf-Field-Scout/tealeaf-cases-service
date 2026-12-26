@@ -36,11 +36,14 @@ import {
 
 import { executeIdempotent } from '../common/utils/idempotency.util.js';
 
+import { CaptureClientService } from '../integrations/capture-client.service.js';
+
 @Injectable()
 export class CasesService {
   constructor(
     @Inject(DRIZZLE_DB)
     private readonly db: NodePgDatabase<typeof schema>,
+    private readonly captureClient: CaptureClientService,
   ) { }
 
   // GET 1: Cases workspace
@@ -399,6 +402,24 @@ export class CasesService {
     });
 
     return result.responseBody;
+  }
+
+  // GET: Case evidence from Capture service
+  async getCaseEvidence(
+    caseId: string,
+    user: AuthenticatedUser,
+  ) {
+    const caseRecord = await this.getCase(caseId, user);
+
+    const evidence = await this.captureClient.getObservationEvidence(
+      caseRecord.observationId,
+    );
+
+    return {
+      caseId: caseRecord.caseId,
+      observationId: caseRecord.observationId,
+      ...evidence,
+    };
   }
 
   // POST 2: Record diagnosis

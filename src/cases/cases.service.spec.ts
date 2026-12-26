@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 
 import { CasesService } from './cases.service.js';
 import { DRIZZLE_DB } from '../infrastructure/database/drizzle.provider.js';
+import { CaptureClientService } from '../integrations/capture-client.service.js';
 import * as schema from '../infrastructure/database/schema.js';
 
 describe('CasesService', () => {
@@ -36,7 +37,6 @@ describe('CasesService', () => {
     updatedAt: new Date(),
   };
 
-  // Diagnosis is allowed only when the case is awaiting diagnosis.
   const awaitingCase = {
     ...caseRecord,
     status: 'awaiting_diagnosis',
@@ -90,6 +90,30 @@ describe('CasesService', () => {
     closedAt: new Date(),
   };
 
+  const mockCaptureClient = {
+    getObservationEvidence: jest.fn<
+      (observationId: string) => Promise<{
+        availability: 'available';
+        revisions: {
+          revisionId: string;
+          revisionNumber: number;
+          appliedAt: string;
+        }[];
+        imageIds: string[];
+      }>
+    >().mockResolvedValue({
+      availability: 'available',
+      revisions: [
+        {
+          revisionId: 'REV-001',
+          revisionNumber: 1,
+          appliedAt: '2026-12-26T10:00:00.000Z',
+        },
+      ],
+      imageIds: ['IMG-001', 'IMG-002'],
+    }),
+  };
+
   function createMockDatabase(
     selectResults: unknown[][] = [],
   ) {
@@ -112,19 +136,29 @@ describe('CasesService', () => {
       selectResults: [...selectResults],
     };
 
-    function query(result: unknown[] = []) {
+    function query(
+      result: unknown[] = [],
+    ): Promise<unknown[]> & {
+      from: jest.Mock;
+      innerJoin: jest.Mock;
+      leftJoin: jest.Mock;
+      where: jest.Mock;
+      orderBy: jest.Mock;
+      limit: jest.Mock;
+      for: jest.Mock;
+    } {
       const promise = Promise.resolve(result);
 
       return Object.assign(promise, {
-        from: jest.fn(() => promise),
-        where: jest.fn(() => promise),
-        orderBy: jest.fn(() => promise),
-        limit: jest.fn(() => promise),
-        for: jest.fn(() => promise),
+        from: jest.fn(() => query(result)),
+        innerJoin: jest.fn(() => query(result)),
+        leftJoin: jest.fn(() => query(result)),
+        where: jest.fn(() => query(result)),
+        orderBy: jest.fn(() => query(result)),
+        limit: jest.fn(() => query(result)),
+        for: jest.fn(() => query(result)),
       });
     }
-
-    // Shared select mock for both the database and transactions.
     const select = jest.fn(() => {
       return query(state.selectResults.shift() ?? []);
     });
@@ -211,8 +245,6 @@ describe('CasesService', () => {
     return {
       state,
       tx,
-
-      // Important: read operations outside transactions use db.select().
       select,
 
       transaction: jest.fn(
@@ -237,6 +269,10 @@ describe('CasesService', () => {
           provide: DRIZZLE_DB,
           useValue: mockDb,
         },
+        {
+          provide: CaptureClientService,
+          useValue: mockCaptureClient,
+        },
       ],
     }).compile();
 
@@ -244,6 +280,7 @@ describe('CasesService', () => {
   }
 
   beforeEach(async () => {
+    jest.clearAllMocks();
     await createService();
   });
 
@@ -616,5 +653,35 @@ describe('CasesService', () => {
     ).rejects.toThrow(ConflictException);
 
     expect(mockDb.tx.update).not.toHaveBeenCalled();
+  });
+
+  // TEST 12: GET CASE EVIDENCE
+
+  it('should retrieve evidence from the Capture service for an accessible case', async () => {
+    await createService([
+      [caseRecord],
+    ]);
+
+    const result = await service.getCaseEvidence(
+      'CASE-000001',
+      expertUser,
+    );
+
+    expect(mockCaptureClient.getObservationEvidence)
+      .toHaveBeenCalledWith('OBS-001');
+
+    expect(result).toEqual({
+      caseId: 'CASE-000001',
+      observationId: 'OBS-001',
+      availability: 'available',
+      revisions: [
+        {
+          revisionId: 'REV-001',
+          revisionNumber: 1,
+          appliedAt: '2026-12-26T10:00:00.000Z',
+        },
+      ],
+      imageIds: ['IMG-001', 'IMG-002'],
+    });
   });
 });
