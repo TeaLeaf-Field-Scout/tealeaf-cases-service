@@ -66,6 +66,23 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   INTERNAL_SERVICE_TOKEN?: string;
+
+
+  @IsOptional()
+  @IsString()
+  GEMINI_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GEMINI_MODEL = 'gemini-2.5-flash';
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(60000)
+  AI_TIMEOUT_MS = 8000;
+
 }
 
 /**

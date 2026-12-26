@@ -12,6 +12,6 @@ import { CatalogService } from './catalog.service.js';
   imports: [DatabaseModule],
   controllers: [CatalogController],
   providers: [CatalogService, AuthGuard, RolesGuard],
+  exports: [CatalogService],
 })
 export class CatalogModule { }
-
