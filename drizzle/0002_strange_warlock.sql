@@ -1,0 +1,1 @@
+ALTER TABLE "follow_up_plans" ADD COLUMN "due_date" timestamp with time zone;

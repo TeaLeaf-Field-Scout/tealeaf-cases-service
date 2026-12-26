@@ -15,6 +15,13 @@
       "when": 1798089093293,
       "tag": "0001_fine_zarda",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798258270805,
+      "tag": "0002_strange_warlock",
+      "breakpoints": true
     }
   ]
 }

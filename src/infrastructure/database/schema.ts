@@ -411,6 +411,10 @@ export const followUpPlans = pgTable('follow_up_plans', {
     length: 24,
   }).notNull(),
 
+  dueDate: timestamp('due_date', {
+    withTimezone: true,
+  }),
+
   monitoringWindow: varchar('monitoring_window', {
     length: 32,
   }).notNull(),
