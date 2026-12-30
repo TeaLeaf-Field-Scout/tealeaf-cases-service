@@ -10,8 +10,13 @@ import {
   type ScopePair,
 } from './authorization.types.js';
 
+/**
+ * Enforces operation-specific permissions and exact `(estateId, divisionId)` scope pairs.
+ * Fails closed when permissions are missing, pairs are malformed, or the 100-pair cap is exceeded.
+ */
 @Injectable()
 export class AuthorizationEvaluatorService {
+  /** Ensures the required operational permission is explicitly granted (no role bypass). */
   assertPermission(
     context: AuthorizationContext,
     requiredPermission: CasesPermission,
@@ -27,6 +32,7 @@ export class AuthorizationEvaluatorService {
     }
   }
 
+  /** Verifies an exact `(estateId, divisionId)` pair match within the 100-pair limit. */
   assertScopePair(
     context: AuthorizationContext,
     estateId: string,
@@ -63,6 +69,7 @@ export class AuthorizationEvaluatorService {
     }
   }
 
+  /** Evaluates both operational permission and optional organizational scope pair. */
   assertAuthorized(
     context: AuthorizationContext,
     requiredPermission: CasesPermission,

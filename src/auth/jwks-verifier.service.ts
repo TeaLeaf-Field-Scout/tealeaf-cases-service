@@ -14,15 +14,22 @@ import {
 } from 'node:crypto';
 
 export const ALLOWED_ALGORITHM = 'RS256';
-
 export const DEFAULT_CLOCK_TOLERANCE_SECONDS = 30;
-
 export const DEFAULT_JWKS_CACHE_TTL_MS = 5 * 60 * 1000;
-
 export const JWKS_FETCH_TIMEOUT_MS = 5000;
+export const JWKS_SESSION_REVOCATION_HOOK = 'JWKS_SESSION_REVOCATION_HOOK';
 
-export const JWKS_SESSION_REVOCATION_HOOK =
-  'JWKS_SESSION_REVOCATION_HOOK';
+const JWT_PARTS_COUNT = 3;
+const RSA_SIGNATURE_ALGORITHM = 'RSA-SHA256';
+const MS_PER_SECOND = 1000;
+const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
+const ALLOWED_ROLES: readonly CanonicalRole[] = [
+  'ADMINISTRATOR',
+  'FIELD_WORKER',
+  'SUPERVISOR',
+  'DISEASE_EXPERT',
+  'REPORTING_USER',
+];
 
 export type CanonicalRole =
   | 'ADMINISTRATOR'
@@ -56,6 +63,11 @@ interface JwksResponse {
   keys?: unknown;
 }
 
+/**
+ * Isolated RS256/JWKS JWT verification adapter for Central Identity integration.
+ * Enforces strict RS256 signatures, JWKS key caching/rotation, temporal claim checks,
+ * and fail-closed session revocation without any HS256 fallback.
+ */
 @Injectable()
 export class JwksVerifierService {
   private readonly logger = new Logger(
@@ -74,6 +86,7 @@ export class JwksVerifierService {
     private readonly isSessionRevoked?: SessionRevocationHook,
   ) { }
 
+  /** Verifies an RS256 JWT against Identity JWKS and returns validated claims. */
   async verifyToken(
     token: string,
   ): Promise<VerifiedJwtClaims> {
@@ -84,7 +97,7 @@ export class JwksVerifierService {
     const parts = token.split('.');
 
     if (
-      parts.length !== 3 ||
+      parts.length !== JWT_PARTS_COUNT ||
       parts.some(
         (part) => !part || !this.isBase64Url(part),
       )
@@ -137,7 +150,7 @@ export class JwksVerifierService {
 
     try {
       signatureIsValid = verify(
-        'RSA-SHA256',
+        RSA_SIGNATURE_ALGORITHM,
         signingInput,
         publicKey,
         signature,
@@ -347,17 +360,9 @@ export class JwksVerifierService {
       );
     }
 
-    const allowedRoles: CanonicalRole[] = [
-      'ADMINISTRATOR',
-      'FIELD_WORKER',
-      'SUPERVISOR',
-      'DISEASE_EXPERT',
-      'REPORTING_USER',
-    ];
-
     if (
       typeof payload.role !== 'string' ||
-      !allowedRoles.includes(payload.role as CanonicalRole)
+      !ALLOWED_ROLES.includes(payload.role as CanonicalRole)
     ) {
       throw new UnauthorizedException(
         'Invalid JWT role.',
@@ -413,7 +418,7 @@ export class JwksVerifierService {
       );
     }
 
-    const nowSeconds = Math.floor(Date.now() / 1000);
+    const nowSeconds = Math.floor(Date.now() / MS_PER_SECOND);
 
     if (
       nowSeconds >=
@@ -470,7 +475,7 @@ export class JwksVerifierService {
   }
 
   private isBase64Url(value: string): boolean {
-    return /^[A-Za-z0-9_-]+$/.test(value);
+    return BASE64URL_PATTERN.test(value);
   }
 
   private isNonEmptyString(

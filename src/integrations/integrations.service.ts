@@ -29,8 +29,12 @@ import type { ReferralCreatedEventDto, RevisionAppliedEventDto } from './dto/int
 const REFERRAL_CONSUMER = 'cases-referral-created';
 const REVISION_CONSUMER = 'cases-revision-applied';
 const CAPTURE_ACTOR = 'capture-service';
+const PENDING_LINK_STATUS = 'pending_case_link';
+const REVISION_EVENT_TYPE = 'revision_applied';
 const DEFAULT_OUTBOX_LIMIT = 50;
 const MAX_OUTBOX_LIMIT = 100;
+const MIN_OUTBOX_LIMIT = 1;
+const BASE64URL_CURSOR_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 // Legacy rows created before aggregateVersion was added to event payloads.
 const LEGACY_FALLBACK_AGGREGATE_VERSION = 1;
@@ -74,7 +78,7 @@ export class IntegrationsService {
           estateId: dto.estateId,
           divisionId: dto.divisionId,
           suspectedDiseaseId: dto.suspectedDiseaseId ?? null,
-          linkStatus: 'pending_case_link',
+          linkStatus: PENDING_LINK_STATUS,
           linkedCaseId: null,
         })
         .onConflictDoNothing({
@@ -143,7 +147,7 @@ export class IntegrationsService {
           .insert(schema.caseTimelineEvents)
           .values({
             caseUuid: caseRecord.id,
-            eventType: 'revision_applied',
+            eventType: REVISION_EVENT_TYPE,
             actorId: CAPTURE_ACTOR,
             summary:
               `Observation revision ${dto.revisionNumber} ` +
@@ -162,9 +166,9 @@ export class IntegrationsService {
   }
 
   /**
- * Reads outbox events in stable append order.
- * This operation is read-only and does not modify outbox records.
- */
+   * Reads outbox events in stable append order.
+   * This operation is read-only and does not modify outbox records.
+   */
   async pullOutboxEvents(after?: string, limit?: number) {
     let effectiveLimit = DEFAULT_OUTBOX_LIMIT;
 
@@ -174,7 +178,7 @@ export class IntegrationsService {
       }
 
       effectiveLimit = Math.min(
-        Math.max(limit, 1),
+        Math.max(limit, MIN_OUTBOX_LIMIT),
         MAX_OUTBOX_LIMIT,
       );
     }
@@ -281,7 +285,7 @@ export class IntegrationsService {
     value: string,
   ): { createdAt: Date; eventId: string } {
     try {
-      if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+      if (!BASE64URL_CURSOR_PATTERN.test(value)) {
         throw new Error('Invalid cursor encoding.');
       }
 

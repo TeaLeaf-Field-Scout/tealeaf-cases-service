@@ -1,6 +1,8 @@
 
+/** Current Master Integration Standard v0.9 wire envelope version. */
 export const MASTER_EVENT_VERSION = 1;
 
+/** Standard 8-field cross-service wire envelope shared across TeaLeaf microservices. */
 export type MasterEventEnvelope<TPayload> = {
   readonly eventId: string;
   readonly eventType: string;
@@ -22,6 +24,7 @@ export type BuildMasterEventEnvelopeInput<TPayload> = {
   readonly payload: TPayload;
 };
 
+/** Wraps a domain event payload in the normalized 8-field UTC ISO-8601 wire envelope. */
 export function buildMasterEventEnvelope<TPayload>(
   input: BuildMasterEventEnvelopeInput<TPayload>,
 ): MasterEventEnvelope<TPayload> {

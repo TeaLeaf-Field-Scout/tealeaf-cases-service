@@ -17,6 +17,10 @@ import {
   RevisionAppliedEventDto,
 } from './dto/integration-events.dto.js';
 
+/**
+ * Internal cross-service integration endpoints protected by InternalServiceGuard.
+ * Exposes idempotent inbound event consumers and read-only transactional outbox polling.
+ */
 @Controller('integrations')
 @UseGuards(InternalServiceGuard)
 export class IntegrationsController {

@@ -1,6 +1,7 @@
 
 import type { UserRole } from './auth.types.js';
 
+/** Provisional Cases permission identifiers aligned with Central Identity reconciliation. */
 export const CASES_PERMISSIONS = {
   CASES_READ: 'cases.read',
   CASES_REFERRAL_READ: 'cases.referral.read',
@@ -15,13 +16,16 @@ export const CASES_PERMISSIONS = {
 export type CasesPermission =
   (typeof CASES_PERMISSIONS)[keyof typeof CASES_PERMISSIONS];
 
+/** Upper bound on authorized (estateId, divisionId) pairs per central fail-closed policy. */
 export const MAX_AUTHORIZED_SCOPE_PAIRS = 100;
 
+/** Exact organizational scope pair (never cross-multiplied across independent arrays). */
 export type ScopePair = {
   readonly estateId: string;
   readonly divisionId: string;
 };
 
+/** Server-resolved authorization context supplied by Central Identity. */
 export type AuthorizationContext = {
   readonly userId: string;
   readonly role: UserRole;
