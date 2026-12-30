@@ -1,5 +1,6 @@
 
 const DEFAULT_PORT = '3004';
+const DEFAULT_NODE_ENV = 'development';
 const DECIMAL_RADIX = 10;
 const DEFAULT_CAPTURE_TIMEOUT_MS = 5000;
 const DEFAULT_AI_TIMEOUT_MS = 8000;
@@ -10,6 +11,7 @@ const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
  * so downstream modules consume config through ConfigService instead of process.env.
  */
 export default () => ({
+  nodeEnv: process.env.NODE_ENV ?? DEFAULT_NODE_ENV,
   port: parseInt(process.env.PORT ?? DEFAULT_PORT, DECIMAL_RADIX),
   databaseUrl: process.env.DATABASE_URL,
   webOrigin: process.env.WEB_ORIGIN,

@@ -12,7 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "format": "prettier --write src/**/*.ts test/**/*.ts",
-    "db:seed": "node --loader ts-node/esm scripts/seed.ts"
+    "db:seed": "node --loader ts-node/esm scripts/seed.ts",
+    "db:seed:demo": "node --loader ts-node/esm scripts/seed-demo-dataset.ts"
   },
   "keywords": [],
   "author": "",

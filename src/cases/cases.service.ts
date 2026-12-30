@@ -38,6 +38,8 @@ import { executeIdempotent } from '../common/utils/idempotency.util.js';
 
 import { CaptureClientService } from '../integrations/capture-client.service.js';
 
+const ACTIVE_CATALOG_STATUSES = ['Active', 'Published', 'published'] as const;
+
 @Injectable()
 export class CasesService {
   constructor(
@@ -509,7 +511,9 @@ export class CasesService {
           const [activeVersion] = await transaction
             .select()
             .from(schema.catalogVersions)
-            .where(eq(schema.catalogVersions.status, 'published'))
+            .where(
+              inArray(schema.catalogVersions.status, [...ACTIVE_CATALOG_STATUSES]),
+            )
             .orderBy(desc(schema.catalogVersions.versionNumber))
             .limit(1);
 
