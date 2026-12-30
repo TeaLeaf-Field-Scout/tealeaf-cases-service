@@ -1,10 +1,24 @@
 
 import {
+  BadRequestException,
   Inject,
   Injectable,
 } from '@nestjs/common';
 
-import { eq, and, or, isNull, lt } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  isNull,
+  lt,
+  or,
+} from 'drizzle-orm';
+
+import {
+  buildMasterEventEnvelope,
+} from './event-envelope.util.js';
+
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import * as schema from '../infrastructure/database/schema.js';
@@ -15,6 +29,11 @@ import type { ReferralCreatedEventDto, RevisionAppliedEventDto } from './dto/int
 const REFERRAL_CONSUMER = 'cases-referral-created';
 const REVISION_CONSUMER = 'cases-revision-applied';
 const CAPTURE_ACTOR = 'capture-service';
+const DEFAULT_OUTBOX_LIMIT = 50;
+const MAX_OUTBOX_LIMIT = 100;
+
+// Legacy rows created before aggregateVersion was added to event payloads.
+const LEGACY_FALLBACK_AGGREGATE_VERSION = 1;
 
 @Injectable()
 export class IntegrationsService {
@@ -141,4 +160,158 @@ export class IntegrationsService {
       };
     });
   }
+
+  /**
+ * Reads outbox events in stable append order.
+ * This operation is read-only and does not modify outbox records.
+ */
+  async pullOutboxEvents(after?: string, limit?: number) {
+    let effectiveLimit = DEFAULT_OUTBOX_LIMIT;
+
+    if (limit !== undefined) {
+      if (!Number.isFinite(limit) || !Number.isInteger(limit)) {
+        throw new BadRequestException('Invalid outbox limit.');
+      }
+
+      effectiveLimit = Math.min(
+        Math.max(limit, 1),
+        MAX_OUTBOX_LIMIT,
+      );
+    }
+
+    const cursor = after
+      ? this.decodeOutboxCursor(after)
+      : undefined;
+
+    const rows = cursor
+      ? await this.db
+        .select()
+        .from(schema.outboxEvents)
+        .where(
+          or(
+            gt(
+              schema.outboxEvents.createdAt,
+              cursor.createdAt,
+            ),
+            and(
+              eq(
+                schema.outboxEvents.createdAt,
+                cursor.createdAt,
+              ),
+              gt(
+                schema.outboxEvents.eventId,
+                cursor.eventId,
+              ),
+            ),
+          ),
+        )
+        .orderBy(
+          asc(schema.outboxEvents.createdAt),
+          asc(schema.outboxEvents.eventId),
+        )
+        .limit(effectiveLimit + 1)
+      : await this.db
+        .select()
+        .from(schema.outboxEvents)
+        .orderBy(
+          asc(schema.outboxEvents.createdAt),
+          asc(schema.outboxEvents.eventId),
+        )
+        .limit(effectiveLimit + 1);
+
+    const hasMore = rows.length > effectiveLimit;
+    const selectedRows = rows.slice(0, effectiveLimit);
+
+    const items = selectedRows.map((row) => {
+      const payload =
+        row.payload !== null &&
+          typeof row.payload === 'object' &&
+          !Array.isArray(row.payload)
+          ? row.payload as Record<string, unknown>
+          : {};
+
+      const payloadVersion = payload.aggregateVersion;
+
+      const aggregateVersion =
+        typeof payloadVersion === 'number' &&
+          Number.isInteger(payloadVersion) &&
+          payloadVersion >= 1
+          ? payloadVersion
+          : LEGACY_FALLBACK_AGGREGATE_VERSION;
+
+      const correlationId =
+        typeof payload.correlationId === 'string'
+          ? payload.correlationId
+          : null;
+
+      return buildMasterEventEnvelope({
+        eventId: row.eventId,
+        eventType: row.eventType,
+        occurredAt: row.createdAt,
+        correlationId,
+        aggregateId: row.aggregateId,
+        aggregateVersion,
+        payload: row.payload,
+      });
+    });
+
+    const lastRow = selectedRows[selectedRows.length - 1];
+
+    const nextCursor =
+      hasMore && lastRow
+        ? Buffer.from(
+          JSON.stringify({
+            createdAt: lastRow.createdAt.toISOString(),
+            eventId: lastRow.eventId,
+          }),
+        ).toString('base64url')
+        : null;
+
+    return {
+      items,
+      nextCursor,
+      hasMore,
+    };
+  }
+
+  /**
+   * Decodes and validates a base64url outbox cursor.
+   */
+  private decodeOutboxCursor(
+    value: string,
+  ): { createdAt: Date; eventId: string } {
+    try {
+      if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+        throw new Error('Invalid cursor encoding.');
+      }
+
+      const decoded = JSON.parse(
+        Buffer.from(value, 'base64url').toString('utf8'),
+      ) as Record<string, unknown>;
+
+      if (
+        decoded === null ||
+        typeof decoded !== 'object' ||
+        typeof decoded.createdAt !== 'string' ||
+        typeof decoded.eventId !== 'string' ||
+        decoded.eventId.trim().length === 0
+      ) {
+        throw new Error('Invalid cursor fields.');
+      }
+
+      const createdAt = new Date(decoded.createdAt);
+
+      if (Number.isNaN(createdAt.getTime())) {
+        throw new Error('Invalid cursor date.');
+      }
+
+      return {
+        createdAt,
+        eventId: decoded.eventId,
+      };
+    } catch {
+      throw new BadRequestException('Invalid outbox cursor.');
+    }
+  }
+
 }

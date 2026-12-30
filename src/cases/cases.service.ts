@@ -388,7 +388,10 @@ export class CasesService {
                 referralId: referral.referralId,
                 observationId: referral.observationId,
                 estateId: referral.estateId,
+                divisionId: referral.divisionId,
                 linkedBy: user.userId,
+                linkedAt: caseRecord.createdAt.toISOString(),
+                aggregateVersion: caseRecord.version,
               },
             });
 
@@ -591,9 +594,15 @@ export class CasesService {
                 caseId: caseRecord.caseId,
                 diagnosisId: diagnosis.diagnosisId,
                 diseaseId: disease.diseaseId,
+                referralId: caseRecord.referralId,
+                observationId: caseRecord.observationId,
+                estateId: caseRecord.estateId,
+                divisionId: caseRecord.divisionId,
                 catalogVersionPinned: activeVersion.versionNumber,
                 severity: dto.severity,
                 recordedBy: user.userId,
+                confirmedAt: diagnosis.diagnosedAt.toISOString(),
+                aggregateVersion: updatedCase.version,
               },
             });
 
@@ -702,6 +711,7 @@ export class CasesService {
                 estateId: caseRecord.estateId,
                 closedBy: user.userId,
                 closedAt: now.toISOString(),
+                aggregateVersion: updatedCase.version,
               },
             });
 

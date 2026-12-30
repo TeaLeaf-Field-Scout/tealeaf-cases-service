@@ -371,6 +371,7 @@ export class CatalogService {
                 publishedBy: user.userId,
                 releaseNotes: dto.releaseNotes,
                 diseaseCount: drafts.length,
+                aggregateVersion: targetVersion,
               },
             });
 

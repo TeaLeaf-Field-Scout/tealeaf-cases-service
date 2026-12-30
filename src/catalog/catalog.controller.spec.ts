@@ -1,4 +1,4 @@
-
+import { Reflector } from '@nestjs/core';
 import { jest } from '@jest/globals';
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -54,6 +54,48 @@ describe('CatalogController', () => {
   it('should be defined', () => {
     expect(controller).toBeDefined();
   });
+
+
+  describe('FIELD_WORKER role metadata', () => {
+    const reflector = new Reflector();
+
+    it('should allow FIELD_WORKER on getActiveCatalog', () => {
+      const roles = reflector.get<string[]>(
+        'roles',
+        CatalogController.prototype.getActiveCatalog,
+      );
+
+      expect(roles).toContain('FIELD_WORKER');
+    });
+
+    it('should not allow FIELD_WORKER on listDiseases', () => {
+      const roles = reflector.get<string[]>(
+        'roles',
+        CatalogController.prototype.listDiseases,
+      );
+
+      expect(roles).toBeUndefined();
+    });
+
+    it('should not allow FIELD_WORKER on getDiseaseById', () => {
+      const roles = reflector.get<string[]>(
+        'roles',
+        CatalogController.prototype.getDiseaseById,
+      );
+
+      expect(roles).toBeUndefined();
+    });
+
+    it('should not allow FIELD_WORKER on listVersions', () => {
+      const roles = reflector.get<string[]>(
+        'roles',
+        CatalogController.prototype.listVersions,
+      );
+
+      expect(roles).toBeUndefined();
+    });
+  });
+
 
   // READ ENDPOINT TESTS
 

@@ -40,7 +40,6 @@ import {
 @Roles(
   'DISEASE_EXPERT',
   'SUPERVISOR',
-  'FIELD_WORKER',
   'REPORTING_USER',
   'ADMINISTRATOR',
 )
@@ -51,6 +50,13 @@ export class CatalogController {
 
   // GET /api/v1/catalog/active
   @Get('active')
+  @Roles(
+    'DISEASE_EXPERT',
+    'SUPERVISOR',
+    'FIELD_WORKER',
+    'REPORTING_USER',
+    'ADMINISTRATOR',
+  )
   getActiveCatalog() {
     return this.catalogService.getActiveCatalog();
   }

@@ -4,7 +4,9 @@ import {
   Controller,
   HttpCode,
   HttpStatus,
+  Get,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 
@@ -15,20 +17,31 @@ import {
   RevisionAppliedEventDto,
 } from './dto/integration-events.dto.js';
 
-@Controller('integrations/events')
+@Controller('integrations')
 @UseGuards(InternalServiceGuard)
 export class IntegrationsController {
   constructor(private readonly integrationsService: IntegrationsService) { }
 
-  @Post('referral-created')
+  @Post('events/referral-created')
   @HttpCode(HttpStatus.OK)
   handleReferralCreated(@Body() dto: ReferralCreatedEventDto) {
     return this.integrationsService.handleReferralCreated(dto);
   }
 
-  @Post('revision-applied')
+  @Post('events/revision-applied')
   @HttpCode(HttpStatus.OK)
   handleRevisionApplied(@Body() dto: RevisionAppliedEventDto) {
     return this.integrationsService.handleRevisionApplied(dto);
+  }
+
+  @Get('outbox')
+  pullOutbox(
+    @Query('after') after?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.integrationsService.pullOutboxEvents(
+      after,
+      limit === undefined ? undefined : Number(limit),
+    );
   }
 }
